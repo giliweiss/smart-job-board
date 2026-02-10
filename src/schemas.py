@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 
 class HelloWorldResponse(BaseModel):
@@ -16,9 +16,9 @@ class HealthCheckResponse(BaseModel):
 
 
 class JobCreate(BaseModel):
-    title: str
-    description: str
-    required_skills: str
+    title: str = Field(..., min_length=1, max_length=200)
+    description: str = Field(..., min_length=10, max_length=5000)
+    required_skills: str = Field(..., min_length=1, max_length=1000)
 
 
 class JobResponse(BaseModel):
@@ -33,9 +33,9 @@ class JobResponse(BaseModel):
 
 
 class ApplicantCreate(BaseModel):
-    name: str
-    email: str
-    resume_text: str
+    name: str = Field(..., min_length=1, max_length=100)
+    email: EmailStr
+    resume_text: str = Field(..., min_length=10, max_length=10000)
 
 
 class ApplicantResponse(BaseModel):

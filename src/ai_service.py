@@ -31,6 +31,7 @@ class AIResumeScorer:
                 ],
                 temperature=0.3,
                 max_tokens=500,
+                timeout=30.0,
             )
 
             content = response.choices[0].message.content
@@ -66,6 +67,8 @@ FEEDBACK: [2-3 sentences explaining the score, highlighting strengths and gaps]
         lines = content.strip().split("\n")
         score = 50
         feedback = "Unable to parse AI response"
+        feedback_lines = []
+        collecting_feedback = False
 
         for line in lines:
             if line.startswith("SCORE:"):
@@ -75,6 +78,12 @@ FEEDBACK: [2-3 sentences explaining the score, highlighting strengths and gaps]
                 except ValueError:
                     pass
             elif line.startswith("FEEDBACK:"):
-                feedback = line.replace("FEEDBACK:", "").strip()
+                collecting_feedback = True
+                feedback_lines.append(line.replace("FEEDBACK:", "").strip())
+            elif collecting_feedback and line.strip():
+                feedback_lines.append(line.strip())
+
+        if feedback_lines:
+            feedback = " ".join(feedback_lines)
 
         return score, feedback

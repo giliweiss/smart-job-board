@@ -1,7 +1,8 @@
 import logging
+from contextlib import asynccontextmanager
 from datetime import datetime
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -26,12 +27,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Smart Job Board API", version="1.0.0")
+ai_scorer = AIResumeScorer()
 
 
-@app.on_event("startup")
-def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     DatabaseService.Base.metadata.create_all(bind=DatabaseService.engine)
+    yield
+
+
+app = FastAPI(title="Smart Job Board API", version="1.0.0", lifespan=lifespan)
 
 
 @app.get("/", response_model=HelloWorldResponse)
@@ -66,14 +71,19 @@ def health_check(database_session: Session = Depends(DatabaseService.get_session
         )
 
 
-@app.post("/jobs", response_model=JobResponse, status_code=201)
+@app.post(
+    "/jobs",
+    response_model=JobResponse,
+    status_code=201,
+    summary="Create a new job posting"
+)
 def create_job(
     job: JobCreate,
     database_session: Session = Depends(DatabaseService.get_session),
 ):
     logger.info(f"Creating job: {job.title}")
     try:
-        new_job = Job(**job.dict())
+        new_job = Job(**job.model_dump())
         database_session.add(new_job)
         database_session.commit()
         database_session.refresh(new_job)
@@ -85,7 +95,12 @@ def create_job(
         raise HTTPException(status_code=500, detail=f"Failed to create job: {str(error)}")
 
 
-@app.post("/applicants", response_model=ApplicantResponse, status_code=201)
+@app.post(
+    "/applicants",
+    response_model=ApplicantResponse,
+    status_code=201,
+    summary="Register a new applicant"
+)
 def create_applicant(
     applicant: ApplicantCreate,
     database_session: Session = Depends(DatabaseService.get_session),
@@ -98,9 +113,10 @@ def create_applicant(
             .first()
         )
         if existing:
+            database_session.rollback()
             raise HTTPException(status_code=400, detail="Email already registered")
 
-        new_applicant = Applicant(**applicant.dict())
+        new_applicant = Applicant(**applicant.model_dump())
         database_session.add(new_applicant)
         database_session.commit()
         database_session.refresh(new_applicant)
@@ -116,7 +132,12 @@ def create_applicant(
         )
 
 
-@app.post("/applications", response_model=ApplicationResponse, status_code=201)
+@app.post(
+    "/applications",
+    response_model=ApplicationResponse,
+    status_code=201,
+    summary="Submit application with AI resume scoring"
+)
 def create_application(
     application: ApplicationCreate,
     database_session: Session = Depends(DatabaseService.get_session),
@@ -127,6 +148,7 @@ def create_application(
     try:
         job = database_session.query(Job).filter(Job.id == application.job_id).first()
         if not job:
+            database_session.rollback()
             raise HTTPException(status_code=404, detail="Job not found")
 
         applicant = (
@@ -135,6 +157,7 @@ def create_application(
             .first()
         )
         if not applicant:
+            database_session.rollback()
             raise HTTPException(status_code=404, detail="Applicant not found")
 
         existing_application = (
@@ -146,11 +169,11 @@ def create_application(
             .first()
         )
         if existing_application:
+            database_session.rollback()
             raise HTTPException(
                 status_code=400, detail="Application already exists for this job"
             )
 
-        ai_scorer = AIResumeScorer()
         score, feedback = ai_scorer.score_resume(
             resume_text=applicant.resume_text,
             job_description=job.description,
@@ -180,10 +203,14 @@ def create_application(
         )
 
 
-@app.get("/jobs/{job_id}/applications", response_model=list[ApplicationDetailResponse])
+@app.get(
+    "/jobs/{job_id}/applications",
+    response_model=list[ApplicationDetailResponse],
+    summary="Get applications for a job with score filtering"
+)
 def get_job_applications(
     job_id: int,
-    min_score: int = 0,
+    min_score: int = Query(default=0, ge=0, le=100),
     database_session: Session = Depends(DatabaseService.get_session),
 ):
     logger.info(f"Fetching applications for job_id={job_id}, min_score={min_score}")
@@ -214,7 +241,11 @@ def get_job_applications(
         )
 
 
-@app.get("/applications/{application_id}", response_model=ApplicationDetailResponse)
+@app.get(
+    "/applications/{application_id}",
+    response_model=ApplicationDetailResponse,
+    summary="Get application details with AI feedback"
+)
 def get_application(
     application_id: int,
     database_session: Session = Depends(DatabaseService.get_session),
