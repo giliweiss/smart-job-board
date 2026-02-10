@@ -1,165 +1,90 @@
-# Interview Prep API - Hello World with Database
+# Smart Job Board API
 
-A simple FastAPI application with PostgreSQL database connection for interview preparation.
+## Mission
 
-## Features
+Companies receive hundreds of job applications daily. Manually reviewing each resume is time-consuming and inconsistent. This API automates the initial screening process using AI to instantly score and rank candidates based on how well their resumes match job requirements.
 
-- `/` - Hello World endpoint
-- `/health` - Database connectivity check with write verification
+## Solution
+
+A REST API that:
+1. **Companies post jobs** with required skills
+2. **Candidates submit applications** with their resumes
+3. **AI automatically scores each application** (0-100) and provides feedback
+4. **Companies view ranked applicants** filtered by minimum score
+
+The AI analyzes resume content against job descriptions and required skills, saving hours of manual screening while ensuring consistent evaluation.
 
 ## Tech Stack
 
-- FastAPI
-- PostgreSQL 15 (Docker)
-- SQLAlchemy ORM
-- Pydantic
-- uvicorn
+FastAPI, PostgreSQL, OpenAI GPT-3.5, SQLAlchemy
 
-## Setup Instructions
+## Quick Start
 
-### 1. Start PostgreSQL Database
-
+**1. Start Database**
 ```bash
 docker run --name interview-postgres -e POSTGRES_PASSWORD=password -e POSTGRES_DB=testdb -p 5432:5432 -d postgres:15
 ```
 
-### 2. Create Virtual Environment
-
+**2. Setup Environment**
 ```bash
 uv venv
 .venv\Scripts\activate  # Windows
-# or
-source .venv/bin/activate  # Linux/Mac
-```
-
-### 3. Install Dependencies
-
-```bash
 uv sync
 ```
 
-Or if using pip directly:
-```bash
-uv pip install -e .
+**3. Configure `.env` file**
+```env
+DATABASE_URL=postgresql://postgres:password@localhost:5432/testdb
+OPENAI_API_KEY=your_openai_api_key_here
 ```
 
-### 4. Run the Application
-
+**4. Run Application**
 ```bash
 uv run uvicorn src.main:app --reload
 ```
 
-The API will be available at `http://localhost:8000`
+API available at `http://localhost:8000`  
+Swagger docs at `http://localhost:8000/docs`
 
-## Testing Endpoints
+## API Endpoints
 
-### Hello World
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/jobs` | Create job posting |
+| POST | `/applicants` | Register applicant |
+| POST | `/applications` | Submit application (AI scores automatically) |
+| GET | `/jobs/{id}/applications?min_score=70` | Get qualified applicants |
+| GET | `/applications/{id}` | View application with AI feedback |
+
+## Example Workflow
+
 ```bash
-curl http://localhost:8000/
+# 1. Create a job
+curl -X POST http://localhost:8000/jobs \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Python Developer","description":"Need FastAPI expert","required_skills":"Python,FastAPI,PostgreSQL"}'
+
+# 2. Register applicant
+curl -X POST http://localhost:8000/applicants \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Alice","email":"alice@test.com","resume_text":"Python expert with 5 years FastAPI experience"}'
+
+# 3. Submit application (AI scores automatically!)
+curl -X POST http://localhost:8000/applications \
+  -H "Content-Type: application/json" \
+  -d '{"job_id":1,"applicant_id":1}'
+
+# Response includes AI score and feedback:
+# {"id":1,"ai_match_score":85,"ai_feedback":"Strong match - resume contains Python, FastAPI experience"}
+
+# 4. Get qualified applicants (score >= 70)
+curl http://localhost:8000/jobs/1/applications?min_score=70
 ```
 
-Expected response:
-```json
-{"message": "Hello World"}
-```
+## Key Features
 
-### Health Check
-```bash
-curl http://localhost:8000/health
-```
-
-Expected response:
-```json
-{
-  "status": "healthy",
-  "database": "connected",
-  "timestamp": "2026-02-09T10:30:00.123456"
-}
-```
-
-## Interactive API Documentation
-
-FastAPI provides automatic interactive API documentation:
-
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
-
-## Database Management
-
-### Check Docker Container Status
-```bash
-docker ps
-```
-
-### Stop Database
-```bash
-docker stop interview-postgres
-```
-
-### Start Existing Database
-```bash
-docker start interview-postgres
-```
-
-### Remove Database Container
-```bash
-docker rm -f interview-postgres
-```
-
-## Project Structure
-
-```
-project/
-├── src/
-│   ├── __init__.py      # Makes src a Python package
-│   ├── main.py          # FastAPI application with endpoints
-│   ├── database.py      # DatabaseService class for connection management
-│   ├── models.py        # SQLAlchemy models
-│   └── schemas.py       # Pydantic schemas for request/response
-├── pyproject.toml       # Project metadata and dependencies
-├── uv.lock              # Lock file (auto-generated)
-├── .env                 # Environment variables (not in git)
-├── .env.example         # Example environment variables template
-├── .gitignore           # Git ignore rules
-├── AGENTS.md            # Interview guidelines and best practices
-└── README.md            # This file
-```
-
-## Environment Variables
-
-Create a `.env` file with:
-
-```env
-DATABASE_URL=postgresql://postgres:password@localhost:5432/testdb
-ENVIRONMENT=development
-```
-
-## Notes
-
-- Database tables are automatically created on application startup
-- Health check endpoint writes a record to verify full database connectivity
-- All variable names use full words (no acronyms) per coding standards
-- Code is intentionally simple and straightforward for interview clarity
-
-## Troubleshooting
-
-### Database Connection Fails
-1. Verify PostgreSQL container is running: `docker ps`
-2. Check container logs: `docker logs interview-postgres`
-3. Verify connection string in .env matches container configuration
-
-### Port Already in Use
-1. Find what's using port 5432: `netstat -ano | findstr :5432`
-2. Remove existing container: `docker rm -f interview-postgres`
-3. Create new container: See "Start PostgreSQL Database" section
-
-### Module Import Errors
-1. Ensure virtual environment is activated
-2. Reinstall dependencies: `uv sync` or `uv pip install -e .`
-3. Check Python version: `python --version` (should be 3.10+)
-
-### API Not Starting
-1. Check port 8000 is available
-2. Verify all syntax in src/main.py, src/models.py, src/schemas.py, src/database.py
-3. Ensure src/__init__.py exists (makes src a Python package)
-4. Check database connection before running app
+- ✅ AI-powered resume screening with OpenAI GPT-3.5
+- ✅ Automatic scoring (0-100) with detailed feedback
+- ✅ Filter applicants by minimum score
+- ✅ Prevents duplicate applications
+- ✅ Clean, simple, maintainable code
