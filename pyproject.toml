@@ -1,7 +1,7 @@
 [project]
-name = "interview-prep-api"
+name = "smart-job-board-api"
 version = "1.0.0"
-description = "Hello World API with PostgreSQL database connection for interview preparation"
+description = "Smart Job Board API with PostgreSQL database connection"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -16,6 +16,7 @@ dependencies = [
     "psycopg2-binary==2.9.11",
     "pydantic==2.12.5",
     "python-dotenv==1.2.1",
+    "openai==1.58.1",
 ]
 
 [project.optional-dependencies]
